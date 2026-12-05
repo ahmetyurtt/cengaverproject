@@ -135,4 +135,12 @@ return null; // yoksa null ver dedik.
           quickSort(0,size-1);
       }
     }
+    public Song get(int index){//tablo şarkılayı tek tek okuyabilsin diye index ile getiren metod
+      if(index>=0&&index<size){//eğer index geçerli bir sayı ise..
+          return songs[index];//o şarkıyı döndür
+      }
+      else{
+          return null;//değilse boş döndür
+      }
+    }
     }
