@@ -8,6 +8,8 @@ public class CatalogPanel extends JPanel{//swing ile katalog ekranı oluşturmak
 private DynamicSongArray katalog;//verileri çekeceğimiz kendi dinamik dizimiz
 private DefaultTableModel tableModel;//tablonun satır ve sütun verilerini tutan kısım burası
 private JTable songTable;//ekranda gözükecek olan asıl tablo
+private SongDeleteListener deleteListener;//şarkı silinince tetiklenecek dinleyici
+
 public CatalogPanel(DynamicSongArray katalog){
     this.katalog=katalog;//dışdarıdan gelen katalogu buraya bagladık
     setLayout(new BorderLayout(10,10));//ekranı üst ve orta alt diye bölmek için borderlayout kullandık
@@ -34,6 +36,7 @@ public CatalogPanel(DynamicSongArray katalog){
     deleteButton.addActionListener(e->sarkiSil());
     sortButton.addActionListener(e-> {
         katalog.sortByDuration();
+
         refreshTable();
     });
 
@@ -54,7 +57,9 @@ public CatalogPanel(DynamicSongArray katalog){
     });
     refreshTable();
 }
-
+    public void setOnSongDeletedListener(SongDeleteListener listener){
+        this.deleteListener=listener;
+    }
 public void refreshTable(){//katalog güncellendiğinde tabloyu yenileyen metod
     tableModel.setRowCount(0);//önce eski satirlari temziliyoruz üst üste binemesini engelleriz burda
     for(int i=0;i< katalog.getSize();i++) {//katalogdaki tüm şarkıları geziyoruz
@@ -75,6 +80,10 @@ private void sarkiEkle(){
 
     try{
         int sure=Integer.parseInt(sureStr.trim());
+        if(sure<=0){//0 veya eksi süre girerse uyar
+            JOptionPane.showMessageDialog(this,"Süre 0'dan büyük bir sayı olmalıdır!");
+            return;
+        }
         int yeniId=1;//yeni şarkı için çakışmayan id üretiyoruz
         for(int i=0;i<katalog.getSize();i++){
             if(katalog.get(i).getId()>=yeniId){
@@ -111,6 +120,10 @@ private void sarkiDuzenle(){//tabloda seçili olan şarkıyı silen metod
 
     try{
         int yeniSure=Integer.parseInt(yeniSureStr.trim());//sayıya çevir
+        if(yeniSure<=0){
+            JOptionPane.showMessageDialog(this,"Süre 0'dan büyük bir sayı olmalıdır!");
+            return;
+        }
         katalog.updateSong(id,yeniAd.trim(),yeniSanatci.trim(),yeniSure);//dizide güncelle
         refreshTable();
     }
@@ -125,8 +138,15 @@ private void sarkiSil(){//tabloda seçili olan şarkıyı silen metod
         return;
 
     }
+
     int id=(int)tableModel.getValueAt(seciliSatir,0);//seçili satirin 0.sütunundan id yi aldık
+    int onay=JOptionPane.showConfirmDialog(this,"Bu şarkıyı katalogdan ve tüm listelerden silmek istediğinize emin misiniz?","Silme onayı",JOptionPane.YES_NO_OPTION);
+    if(onay!=JOptionPane.YES_OPTION)return;//hayıra basarsa silmeyiz
+
     katalog.removeById(id);//dinamik dizisen sildik
+    if(deleteListener!=null){
+        deleteListener.onSongDeleted(id);
+    }
     refreshTable();//tabloyu yine yenildeik
 }
 private void sarkiAra(String aranan){//arama kutusuna yazılan kelimeye göre  tabloyu filtreleyen metod
