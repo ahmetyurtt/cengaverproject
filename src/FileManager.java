@@ -35,7 +35,7 @@ public class FileManager {
     //program açılınca önceden kaydedilen geçmişi tekrardan uygulamaya yükleyen kod
     public static void loadHistory(SongHistoryStack stack){
         File file = new File(File_Name);
-        if(!file.exists()) return; //dosya yoksa çökmesin diye
+        if(!file.exists()) return; //dosya yoksa hata veren kod
 
         List<Song> tempList = new ArrayList<>();
         try(BufferedReader reader=new BufferedReader(new FileReader(file))){
