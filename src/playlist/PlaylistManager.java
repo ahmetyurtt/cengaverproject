@@ -73,6 +73,43 @@ public class PlaylistManager {
         return sonuc;
     }
 
+    public int getSize(){ //playlist sayısını döndürür
+        return size;
+    }
+
+    public DoublyLinkedPlaylist getPlaylist(int index){ //verilen indexteki playlisti döndürür
+        if (index < 0 || index >= size){
+            return null;
+        }
+        return playlists[index];
+    }
+
+    public boolean removePlaylist(String name){ //playlist silme methodu
+        if(name == null){
+            return false;
+        }
+        for (int i=0;i < size;i++){
+            if (playlists[i].getName().equalsIgnoreCase(name)) {
+                //listede silinenden sonrakiler sola kayarak boşluk doldurulur
+                for (int j = i; j < size - 1; j++) {
+                    playlists[j] = playlists[j + 1];
+                }
+                playlists[size - 1] = null;
+                size--;
+                return true;
+            }
+        }
+        return false;
+    }
+
+
+    //şarkı silinince heryerden siler
+    public void removeSongFromAllPlaylists(int songId){
+        for (int i = 0;i < size; i++){
+            playlists[i].removeSongById(songId);
+        }
+    }
+
 
 
 
