@@ -4,6 +4,8 @@ import java.awt.FlowLayout;
 import java.awt.Font;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
+import java.awt.event.WindowAdapter;
+import java.awt.event.WindowEvent;
 import javax.swing.DefaultListModel;
 import javax.swing.JButton;
 import javax.swing.JFrame;
@@ -13,6 +15,8 @@ import javax.swing.JPanel;
 import javax.swing.JTabbedPane;
 import javax.swing.SwingConstants;
 import model.Song;
+import playlist.DoublyLinkedPlaylist;
+
 //Uygulamanın Ana Swing Ekranı
 
 public class MainFrame extends JFrame{
@@ -22,12 +26,26 @@ private SongHistoryStack songHistoryStack;
 private DefaultListModel<String> historyListModel;
 private JLabel nowPlayingLabel;
 private Song currentSong;
+private DoublyLinkedPlaylist playlist;
+private MusicPlayer musicPlayer;
 private int testSongCounter=1;//test için şarkı sayacı 
 
     //Constructor
     public MainFrame(){
         songHistoryStack = new SongHistoryStack();
         historyListModel=new DefaultListModel<>();
+        playlist= new DoublyLinkedPlaylist(getName());
+        musicPlayer=new MusicPlayer(playlist);
+        FileManager.loadHistory(songHistoryStack);
+
+        //pencere çarpısına basılınca geçmişi txt dosyasına kaydet
+        addWindowListener(new WindowAdapter(){
+            @Override 
+            public void windowClosing(WindowEvent e){
+                FileManager.saveHistory(songHistoryStack);
+            }
+        });
+
         setTitle("CENGaverler Müzik Uygulaması");//Başlık
         
         setLayout(new BorderLayout());
@@ -137,16 +155,19 @@ private int testSongCounter=1;//test için şarkı sayacı
                 if(currentSong !=null){
                     songHistoryStack.push(currentSong);
                 }
-              currentSong = new Song(testSongCounter, "Örnek Şarkı #" + testSongCounter, "CENGaverler", 164);
-                testSongCounter++;
+               Song nextSong =musicPlayer.playNext();
+               if(nextSong!=null){
+                currentSong=nextSong;
                 nowPlayingLabel.setText(" Şu An Çalan: " + currentSong.toString());
                 refreshHistoryList();
-
+               } else{
+                nowPlayingLabel.setText("çalınacak şarkı kalmadı");
+               }
             }
         });
         add(playerPanel,BorderLayout.SOUTH);
 
-
+        refreshHistoryList();
         setVisible(true);//Ekranın görünmesini sağlar
         
 
@@ -183,6 +204,26 @@ private void refreshHistoryList() {
         index++;
     }
 }
+
+//şuan çalan şarkı silinirse program çökmeden sıradakine geçen metot
+public void onSongDeleted(Song deletedSong,Song nextAvailableSong){
+    if(currentSong !=null && deletedSong !=null && currentSong.getId() == deletedSong.getId()){
+        if(nextAvailableSong !=null){
+            currentSong = nextAvailableSong;
+            nowPlayingLabel.setText("Şuan çalan :"+currentSong.toString());
+
+        }
+        else{
+            currentSong=null;
+            nowPlayingLabel.setText("Çalma Listesi boş");
+            JOptionPane.showMessageDialog(this, "çalma listesi boş","Hata bilgisi", JOptionPane.INFORMATION_MESSAGE);
+
+        }
+    }
+}
+
+
+
    //Ana kod
    public static void main(String[] args){
     
