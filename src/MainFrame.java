@@ -1,3 +1,4 @@
+import datastructures.DynamicSongArray;
 import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.FlowLayout;
@@ -10,12 +11,15 @@ import javax.swing.DefaultListModel;
 import javax.swing.JButton;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
+import javax.swing.JList;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
+import javax.swing.JScrollPane;
 import javax.swing.JTabbedPane;
 import javax.swing.SwingConstants;
 import model.Song;
 import playlist.DoublyLinkedPlaylist;
+import datastructures.DynamicSongArray;
 
 //Uygulamanın Ana Swing Ekranı
 
@@ -28,21 +32,34 @@ private JLabel nowPlayingLabel;
 private Song currentSong;
 private DoublyLinkedPlaylist playlist;
 private MusicPlayer musicPlayer;
-private int testSongCounter=1;//test için şarkı sayacı 
+private DynamicSongArray catalog;
+private DoublyLinkedPlaylist[] playlists;
 
     //Constructor
     public MainFrame(){
+        catalog=new DynamicSongArray();
+        playlists=new DoublyLinkedPlaylist[10];
+
         songHistoryStack = new SongHistoryStack();
         historyListModel=new DefaultListModel<>();
         playlist= new DoublyLinkedPlaylist(getName());
         musicPlayer=new MusicPlayer(playlist);
+        
+        FileManager.loadCatalog(catalog);
+        FileManager.loadPlaylists(playlists);
         FileManager.loadHistory(songHistoryStack);
+        refreshHistoryList();
+
 
         //pencere çarpısına basılınca geçmişi txt dosyasına kaydet
         addWindowListener(new WindowAdapter(){
             @Override 
             public void windowClosing(WindowEvent e){
+                
+                FileManager.savePlaylists(playlists);
+                FileManager.saveCatalog(catalog);
                 FileManager.saveHistory(songHistoryStack);
+                System.exit(0);
             }
         });
 
@@ -52,7 +69,7 @@ private int testSongCounter=1;//test için şarkı sayacı
 
         setSize(900,600);//Ekran Büyüklüğü
         
-        setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);//Kapatma Tuşu
+        setDefaultCloseOperation(JFrame.DO_NOTHING_ON_CLOSE);//Kapatma Tuşu
 
         setLocationRelativeTo(null);//Ekranı ortalar
 
@@ -75,7 +92,7 @@ private int testSongCounter=1;//test için şarkı sayacı
 
         JPanel queuePanel = createStyledPanel("İstek Kuyruğu Paneli", panelDark, accentColor); //istek sırası paneli(Yusuf)
 
-        JPanel historyJPanel = createStyledPanel(" Dinleme Geçmişi Paneli", panelDark, accentColor);//Dinleme geçmişi paneli(Yunus)
+        JPanel historyJPanel = createHistoryPanel( panelDark,textColor,accentColor);//Dinleme geçmişi paneli(Yunus)
 
     
 
@@ -96,7 +113,7 @@ private int testSongCounter=1;//test için şarkı sayacı
         
 
         //Çalan şarkı bilgisi sol tarafta
-        JLabel nowPlayingLabel=new JLabel("Şuan çalan şarkı :");
+        nowPlayingLabel=new JLabel("Şuan çalan şarkı :");
         nowPlayingLabel.setForeground(accentColor);//rengini fontunu falan ayarlıyoruz
         nowPlayingLabel.setFont(new Font("SanSerif",Font.BOLD,14));
         playerPanel.add(nowPlayingLabel,BorderLayout.WEST);
@@ -140,11 +157,11 @@ private int testSongCounter=1;//test için şarkı sayacı
         btnPlay.addActionListener(new ActionListener(){
             @Override 
             public void actionPerformed(ActionEvent e){
-                if(btnPlay.getText().contains(("oynat"))){
+                if(btnPlay.getText().contains(("Oynat"))){
                     btnPlay.setText("Duraklat");
 
                 }else{
-                    btnPlay.setText("Oynat");
+                    btnPlay.setText("|> Oynat");
                 }
             }
         });
@@ -180,6 +197,25 @@ private int testSongCounter=1;//test için şarkı sayacı
     label.setForeground(accentColor);
     label.setFont(new Font("SansSerif",Font.BOLD,22));
     panel.add(label,BorderLayout.CENTER);
+    return panel;
+
+}
+private JPanel createHistoryPanel(Color bgColor,Color textColor,Color accenColor){
+    JPanel panel = new JPanel(new BorderLayout(10,10));
+    panel.setBackground(bgColor);
+
+    JLabel title=new JLabel("Dinleme Geçmişi",SwingConstants.CENTER);
+    title.setForeground(accenColor);
+    title.setFont(new Font("SansSerif",Font.BOLD,18));
+    panel.add(title, BorderLayout.NORTH);
+
+
+    JList<String>historyJList=new JList<>(historyListModel);
+    historyJList.setBackground(new Color(15,23,42));
+    historyJList.setForeground(textColor);
+    historyJList.setFont(new Font("SansSerif",Font.PLAIN,15));
+
+    panel.add(new JScrollPane(historyJList),BorderLayout.CENTER);
     return panel;
 
 }
