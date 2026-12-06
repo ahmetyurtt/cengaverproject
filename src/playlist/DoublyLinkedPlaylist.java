@@ -228,6 +228,73 @@ public class DoublyLinkedPlaylist{
         return false;
     }
 
+    public Song[] getAllSongs(){ //şarkıları bir dizi olarak döndürür
+        Song[] songs = new Song[size];
+        PlaylistNode temp = head;
+        int index = 0;
+
+        while (temp != null){
+            songs[index] = temp.song;
+            temp = temp.next;
+            index++;
+
+        }
+        return songs;
+    }
+
+    //bir şarkı silindiğinde playlistten de silinir
+    public boolean removeSongById(int songId){
+        PlaylistNode temp = head;
+
+        while (temp != null){
+            if (temp.song.getId() == songId){
+
+                //o an çalınan silinirse sonrakine geç,sonaysa baş,tekse null
+                if (temp == current){
+                    if (temp.next != null){
+                        current = temp.next;
+                    }else if (temp != head){
+                        current = head; //son silinirse başa dön
+                    }else {
+                        current = null; //0 sarkı kalır
+                    }
+                }
+
+                //düğümü zincirden çıkar
+                if (temp == head){
+                    head = temp.next;
+                    if (head != null){
+                        head.prev = null;
+                    }else {
+                        tail = null;
+                    }
+                }else if (temp == tail){
+                    tail = temp.prev;
+                    tail.next = null;
+                }else {
+                    temp.prev.next = temp.next;
+                    temp.next.prev = temp.prev;
+                }
+                size --;
+                return true;
+            }
+            temp = temp.next;
+        }
+        return false;
+    }
+
+    //aktif şarkı durumu
+    public String getCurrentSongStatus(){
+        if (size == 0 || head == null){
+            return "Çalma listesi boş!";
+        }
+        if (current == null){
+            return "Şarkı seçilmedi!";
+        }
+
+        return current.song.getTitle() + " - " + current.song.getArtist();
+    }
+
 
 
 
