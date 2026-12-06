@@ -104,5 +104,28 @@ public class LinkedQueue {
     public boolean isRearNull(){
         return rear == null;
     }
- 
+    //Kuyruktaki istek sayısını döndürür baştan ve sondan sayarak
+    public int size(){
+        int count =0;
+        QueueNode current = front;
+        while(current != null){
+            count++;
+            current = current.next;
+        }
+        return count;
+    }
+    //kuyruğun içindekileri tabloda göstermek için sırayla diziye koyar
+    // kuyruğu bozmaz çıkarma yapmaz
+
+    public Song[] toArray(){
+        Song[] result = new Song[size()];
+        QueueNode current = front;
+        int i= 0;
+        while(current != null){
+            result[i]=current.song;
+            i++;
+            current = current.next;
+        }
+        return result;
+    }
 }

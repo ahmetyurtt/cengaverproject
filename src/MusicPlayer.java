@@ -11,6 +11,8 @@ public class MusicPlayer{
     //normal çalma listesi
     private boolean playlistStarted;
     //çalma listesi başlatıldı mı?
+    private Song currentSong;
+    //şuan çalan şarkı
 
 public MusicPlayer(DoublyLinkedPlaylist playlist){
     this.requestQueue = new LinkedQueue();
@@ -23,9 +25,28 @@ public void addRequest(Song song){
     requestQueue.enqueue(song);
 }
 
-//istek iptali - kuyruktaki şarkıyı id'sine göre çıkarır.
+//istek iptali kuyruktaki şarkıyı id'sine göre çıkarır.
 public Song cancelRequest(int songId){
     return requestQueue.cancel(songId);
+}
+//Tablo için kuyruktaki istekleri sırayla dizi olarak verir
+public Song[] getRequests(){
+    return requestQueue.toArray();
+}
+//şuan çalan şarkı eğer  şarkı çalmıyorsa null 
+public Song getCurrentSong(){
+    return currentSong;
+}
+//sıradaki isteği şimdi çal butonu : kuyruğun başındaki isteği çalar
+//kuyruk boşsa uyarı verip null döndürür
+public Song playRequestNow(){
+    if(requestQueue.isEmpty()){
+        System.out.println("UYARI : Istek kuyruğu bos,calinacak istek yok!");
+        return null;
+    }
+    currentSong =  requestQueue.dequeue();
+    System.out.println("[ISTEK] Caliyor : " + currentSong);
+    return currentSong;
 }
 
 //Kuyruktaki istek varken çalma listesi yerine istek şarkısı çalar
@@ -34,10 +55,10 @@ public Song cancelRequest(int songId){
 public Song playNext() {
 
 if(!requestQueue.isEmpty()){
-    Song requested = requestQueue.dequeue();
-    System.out.println("[ISTEK] Caliyor: " + requested );
+    currentSong = requestQueue.dequeue();
+    System.out.println("[ISTEK] Caliyor: " + currentSong );
 
-    return requested;
+    return currentSong;
 }
 
 Song song;
@@ -53,6 +74,7 @@ else{
 }
 
 if(song != null){
+    currentSong = song;
     System.out.println("[LISTE] Caliyor :" + song);
 
     return song;
