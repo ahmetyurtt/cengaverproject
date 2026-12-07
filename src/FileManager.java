@@ -1,14 +1,15 @@
+import datastructures.DynamicSongArray;
 import java.io.BufferedReader;
 import java.io.BufferedWriter;
 import java.io.File;
 import java.io.FileReader;
 import java.io.FileWriter;
 import java.io.IOException;
-import java.util.ArrayList;
-import java.util.List;
 import model.Song;
+import playlist.DoublyLinkedPlaylist;
+import playlist.PlaylistManager;
 
-// Yunus - Dinleme geçmişi, çalma listeleri ve şarkı kataloğu için dosya kayıt/okuma sınıfı
+// Dinleme geçmişi, çalma listeleri ve şarkı kataloğu için dosya kayıt/okuma sınıfı
 public class FileManager {
 
     private static final String HISTORY_FILE = "gecmis_sarki_listesi.txt";
@@ -37,7 +38,7 @@ public class FileManager {
             return;
         }
 
-        List<Song> tempList = new ArrayList<>();
+       SongHistoryStack tempStack=new SongHistoryStack();
         try (BufferedReader reader = new BufferedReader(new FileReader(file))) {
             String line;
             while ((line = reader.readLine()) != null) {
@@ -47,23 +48,31 @@ public class FileManager {
                     String title = parts[1].trim();
                     String artist = parts[2].trim();
                     int duration = Integer.parseInt(parts[3].trim());
-                    tempList.add(new Song(id, title, artist, duration));
+                    tempStack.push(new Song(id,title,artist,duration));
                 }
             }
-            for (int i = tempList.size() - 1; i >= 0; i--) {
-                stack.push(tempList.get(i));
+            while(!tempStack.isEmpty()){
+                stack.push(tempStack.pop());
             }
         } catch (Exception e) {
-            System.out.println("Geçmiş okuma hatası: " + e.getMessage());
+            System.out.println("Geçmiş okurken hata oldu: " + e.getMessage());
         }
     }
 
     // Çalma listesi verilerini txt dosyasına kaydeden kod
-    public static void savePlaylists(List<String> playlistLines) {
+    public static void savePlaylists(PlaylistManager manager) {
         try (BufferedWriter writer = new BufferedWriter(new FileWriter(PLAYLIST_FILE))) {
-            for (String line : playlistLines) {
-                writer.write(line);
+            for (int i=0;i<manager.getSize();i++) {
+                DoublyLinkedPlaylist playlist=manager.getPlaylist(i);
+                writer.write("Playlist :" +playlist.getName());
                 writer.newLine();
+
+                Song[] songs = playlist.getAllSongs();
+                for(int j=0;j<songs.length;j++){
+                    Song s=songs[j];
+                    writer.write("SONG;" + s.getId()+";"+s.getTitle()+";"+s.getArtist()+";"+s.getDurationInSeconds());
+                    writer.newLine();
+                }
             }
         } catch (IOException e) {
             System.out.println("Çalma listesi kaydederken bir sorun oldu: " + e.getMessage());
@@ -71,30 +80,47 @@ public class FileManager {
     }
 
     // Çalma listesi txt dosyasını okuyup liste olarak döndüren kod
-    public static List<String> loadPlaylists() {
-        List<String> lines = new ArrayList<>();
+    public static void loadPlaylists(PlaylistManager manager) {
+    
         File file = new File(PLAYLIST_FILE);
         if (!file.exists()) {
-            return lines;
+            return;
         }
 
         try (BufferedReader reader = new BufferedReader(new FileReader(file))) {
             String line;
+            DoublyLinkedPlaylist currentPlaylist=null;
             while ((line = reader.readLine()) != null) {
                 if (!line.trim().isEmpty()) {
-                    lines.add(line);
+                    continue;
+                }
+
+                if(line.startsWith("PLAYLIST")){
+                    String playlistName=line.substring("PLAYLİST".length()).trim();
+                    currentPlaylist = new DoublyLinkedPlaylist(playlistName);
+                    manager.addPlaylist(currentPlaylist);
+                }else if(line.startsWith("SONG")&& currentPlaylist!=null){
+                    String[] parts =line.split(";");
+                    if(parts.length==5){
+                        int id=Integer.parseInt(parts[4].trim());
+                        String title=parts[2].trim();
+                        String artist=parts[3].trim();
+                        int duration=Integer.parseInt(parts[4].trim());
+                        currentPlaylist.addLast(new Song(id,title,artist,duration));
+                    }
                 }
             }
         } catch (IOException e) {
             System.out.println("Çalma listesi okuma hatası: " + e.getMessage());
         }
-        return lines;
+        
     }
 
     // Şarkı kataloğu şarkılarını txt dosyasına kaydeden kod
-    public static void saveCatalog(List<Song> songs) {
+    public static void saveCatalog(DynamicSongArray catalog) {
         try (BufferedWriter writer = new BufferedWriter(new FileWriter(CATALOG_FILE))) {
-            for (Song s : songs) {
+            for (int i=0;i<catalog.getSize();i++) {
+                Song s=catalog.get(i);
                 writer.write(s.getId() + ";" + s.getTitle() + ";" + s.getArtist() + ";" + s.getDurationInSeconds());
                 writer.newLine();
             }
@@ -104,11 +130,11 @@ public class FileManager {
     }
 
     // Şarkı kataloğu txt dosyasını okuyup Song listesi döndüren kod
-    public static List<Song> loadCatalog() {
-        List<Song> songs = new ArrayList<>();
+    public static void loadCatalog(DynamicSongArray catalog) {
+       
         File file = new File(CATALOG_FILE);
         if (!file.exists()) {
-            return songs;
+            return;
         }
 
         try (BufferedReader reader = new BufferedReader(new FileReader(file))) {
@@ -120,12 +146,12 @@ public class FileManager {
                     String title = parts[1].trim();
                     String artist = parts[2].trim();
                     int duration = Integer.parseInt(parts[3].trim());
-                    songs.add(new Song(id, title, artist, duration));
+                   catalog.add(new Song(id,title,artist,duration));
                 }
             }
         } catch (Exception e) {
             System.out.println("Katalog okuma hatası: " + e.getMessage());
         }
-        return songs;
+      
     }
 }

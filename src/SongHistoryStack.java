@@ -77,4 +77,27 @@ public void printStack(){
         current=current.next;//bir sonrakine geçirir
     }
 }
+
+// katalogdan silinen bir şarkıyı dinleme geçmişinden de çıkarır
+    public void removeById(int songId) {
+    // silinecek şarkı yığının en tepesindeyse (top) tepeden çıkar
+        while (top != null && top.song.getId() == songId) {
+            top = top.next;
+            size--;
+        }
+        if (top == null) {
+            return;
+        }
+    // ortada veya alttaysa bir önceki düğümü bir sonrakine bağlayarak aradan çıkar
+        StackNode current = top;
+         while (current.next != null) {
+            if (current.next.song.getId() == songId) {
+               current.next = current.next.next;
+                size--;
+            } else {
+                current = current.next;
+            }
+        }
+    }
+
 }

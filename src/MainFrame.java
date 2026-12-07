@@ -44,13 +44,18 @@ public class MainFrame extends JFrame {
         playlist = new DoublyLinkedPlaylist("Varsayilan");
         musicPlayer = new MusicPlayer(playlist);
 
+        FileManager.loadCatalog(catalog);
+        FileManager.loadPlaylists(playlistManager); 
         FileManager.loadHistory(songHistoryStack);
+        
 
         // Pencere çarpısına basılınca dinleme geçmişini txt dosyasına kaydet
         addWindowListener(new WindowAdapter() {
             @Override
             public void windowClosing(WindowEvent e) {
                 FileManager.saveHistory(songHistoryStack);
+                FileManager.saveCatalog(catalog);
+                FileManager.savePlaylists(playlistManager);
             }
         });
 
@@ -73,11 +78,36 @@ public class MainFrame extends JFrame {
         tabbedPane.setForeground(textColor);
         tabbedPane.setFont(new Font("SansSerif", Font.BOLD, 14));
 
-        // Arkadaşların panelleri ve Dinleme Geçmişi paneli
+
+        // Ekran Panelleri
         CatalogPanel catalogPanel = new CatalogPanel(catalog);
         PlaylistPanel playlistPanel = new PlaylistPanel(playlistManager);
         RequestQueuePanel queuePanel = new RequestQueuePanel(musicPlayer);
         JPanel historyPanel = createHistoryPanel(panelDark, textColor, accentColor);
+
+        catalogPanel.setOnSongDeletedListener(deletedSongId -> {
+            playlistManager.removeSongFromAllPlaylists(deletedSongId);
+            musicPlayer.cancelRequest(deletedSongId);
+            songHistoryStack.removeById(deletedSongId);
+
+            playlistPanel.refreshSongTable();
+            queuePanel.refresh();
+            refreshHistoryList();
+
+            // çalınan şarkı şarkı silindiyse  atlamadan sıradakine geç
+            if (currentSong != null && currentSong.getId() == deletedSongId) {
+                Song nextAvailable;
+                if (musicPlayer.getRequests().length > 0) {
+                    nextAvailable = musicPlayer.playNext();
+                } else if (playlist.getCurrentSong() != null) {
+                    nextAvailable = playlist.getCurrentSong();
+                } else {
+                    nextAvailable = musicPlayer.playNext();
+                }
+                onSongDeleted(currentSong, nextAvailable);
+                queuePanel.refresh();
+            }
+        });
 
         tabbedPane.addTab("Şarkı Kataloğu", catalogPanel);
         tabbedPane.addTab("Çalma Listeleri", playlistPanel);
