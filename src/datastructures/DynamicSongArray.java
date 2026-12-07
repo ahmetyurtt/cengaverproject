@@ -82,60 +82,113 @@ return songs[i]; //eğer varsa şarkıyı ver.
       }
 return null; // yoksa null ver dedik.
       }
-
-     public Song binarySearchById(int targetId){ //Binary search(ikili arama):Sıralı dizideki her adımda ortadaki elemana bakar. Aranan değer ortadakinden küçükse eğer sola,büyükse sağa bakar.Böylece her adımda seçeneklerin yarısını eleyerek hızlıca istenen değeri bulur. ---->O(LogN)
+    //ID'ye göre ikili arama (Binary Search)-O(log N)
+    //Ön şart:Dizi ıd ye göre sıralı olmalıdır,o yüzden önce sortById çağırıyoruz
+    public Song binarySearchById(int targetId){
+      sortById();
       int low=0;
       int high=size-1;
-      while(low<=high){ //baştan sona kadar devam et anlamında
-   int mid=(low+high)/2;// başı ile ortası arasını aldık yani listenin yarısından katladık
-      if(songs[mid].getId()==targetId){ //değer yarısındaysa return döndür.
-          return songs[mid]; //bulduk işte
-      }
-      if(targetId<songs[mid].getId()){// aradığımız ID,ortadakinden daha mı küçük? o zaman soluna bak.
-          high=mid-1;
-      }
-      else{//eğer aradığınız ıd daha  büyükse sağa bakalım.
-          low=mid+1;
-      }
-      }
-      return null; //eğer yoksa null döndür.Bulunamadı.
-     }
-     //İki şarkının dizideki yerini değiştiren yardımcı metot(QuickSort için gerekiyor bu)
-     private void swap(int i,int j){
-      Song temp=songs[i];//1. i. sıradaki şarkı kaybolmasın diye geçici değişkende saklıyoruz
-      songs[i]=songs[j];//2.j. sıradaki i.sıraya taşıyoruz
-      songs[j]=temp;//3.sakladığımız eski şarkıyıda (temp) j.sıraya koy
-     }
-     //diziyi pivot elemana göre küçükler(sol)ve büyükler (sağ)diye bölen metot
-    private int partition(int low,int high){
-      int pivot=songs[high].getDurationInSeconds();//en sondaki şarkının süresini referans seçtik adı da pivot oldu
-      int i=low-1;//küçük elemanların toplanacağı sol bölgenin sınır işareti
-      for(int j=low;j<high;j++){
-          //Eger suanki şarkının süresi pivottan küçük veya eşitse sol tarafa al
-          if(songs[j].getDurationInSeconds()<=pivot){
-              i++;//Sol bölgeyi 1 adım genişlet
-              swap(i,j);//Küçük şarkıyı sol bölgeye taşı
+      while(low<=high){//arama alanı bitene kadar devam et
+          int mid=(low+high)/2;//ortadaki elemanın indeksi
+          if(songs[mid].getId()==targetId){
+              return songs[mid]; //aranan şarkı bulundu
+          }
+          if(targetId<songs[mid].getId()){
+              high=mid-1;//aranan Id küçükse sol yarıya git
+          }
+          else{
+              low=mid+1;//büyükse sağa
           }
       }
-      swap(i+1,high); //pivot şarkıyı,küçüklerin hemen sağında (tam olması gereken yere)koymalıyız.
-      return i+1; //pivotun yeni indeksini geri döndür
+      return null;//bulamadık
     }
-    //quickSort(hızlı sıralama) ana özyinelemeli metot
-    private void quickSort(int low,int high){
-      if(low<high){//sıralanacak en az 2 eleman varsa devam et koşulu
-          int pivotIndex;
-          pivotIndex=partition(low,high);//diziyi pivota göre böl ve pivotun yerleştiği indeksi al
-          quickSort(low,pivotIndex-1);//pivotun sol tarafında kalan küçükleri kendi içinde sırala
-          quickSort(pivotIndex+1,high);//pivotun sağ tarafında kalan büyükleri kendi içinde sırala
+//şarkı adına göre ikili arama(binary search)
+    public Song binarySearchByTitle(String targetTitle){
+      if(targetTitle==null)return null;
+      sortByTitle();//ikili aram öncesi dizi ada göre alfabetik sıralı olmalı
+        int low=0;
+        int high=size-1;
+        while(low<=high){
+            int mid =(low+high)/2;
+            //compareToIgnoreCase;eşitse 0,aranan daha önceyse negatif,sonraysa pozitif döner
+            int cmp=targetTitle.compareToIgnoreCase(songs[mid].getTitle());
+            if(cmp==0){
+                return songs[mid];//tam eşleşti bulundu
+
+            }
+            if(cmp<0){
+                high=mid-1;//alfaabetik olarak soldan ara
+
+            }
+            else{
+                low=mid+1;//alfabetik olarak sağdan ara
+            }
+        }
+        return null;//blunamadı
+    }
+    //iki şarkının dizideki yerini değiştiren yardımcı metot(quickSort için)
+    private void swap(int i,int j){
+      Song temp=songs[i];//i.şarkı kaybolmasın diye geçici değişkende tut
+      songs[i]=songs[j];//j.şarkıyı i ye taşı
+      songs[j]=temp;//geçici şarkıyı j'ye koy
+    }
+    //iki şarkıyı seçilen kriterlere göre karşılaştırma
+    //mode:1=Sure,2=şarkı adı(a-z),3=sanatçı(a-z),4=ıd
+    private boolean kucukVeyaEsitMi(Song a,Song b,int mode){
+      if (mode ==1){
+          return a.getDurationInSeconds()<=b.getDurationInSeconds();
+      } else if (mode==2) {
+          return a.getTitle().compareToIgnoreCase(b.getTitle())<=0;
+      }
+      else if(mode==3){
+          return a.getArtist().compareToIgnoreCase(b.getArtist())<=0;
+      }
+      else {
+          return a.getId()<=b.getId();
       }
     }
-    //Az önce yazdığımız quickSort metoduna dışarıdan ulaşılamaz ve her sıralamayı istediğimizde 0 dan başla size-1 e kadar git demek istemiyoruz bundan dolayı bu metodu kullanırız
-    public void sortByDuration(){
-      if(size>1){//Eger dizide 1'den fazla şarkı varsa,private olan metodu (0,size-1) cagir
-          quickSort(0,size-1);
+    //diziyi pivot elemana göre küçükler (sol) ve büyükler (sağ) diye bölen metod
+    private int partition(int low,int high,int mode){
+      Song pivot=songs[high];
+      int i=low-1;
+      for (int j=low;j<high;j++){
+          if(kucukVeyaEsitMi(songs[j],pivot,mode)){
+              i++;
+              swap(i,j);
+          }
+      }
+      swap(i+1,high);
+      return i+1;
+    }
+    //quickSort (hızlı sıralama)ama özyinelemeli metot
+    private void quickSort(int low,int high,int mode){
+      if(low<high){
+          int pivotIndex=partition(low,high,mode);
+          quickSort(low,pivotIndex-1,mode);//pivotun solunu sırala
+          quickSort(pivotIndex+1,high,mode);//sağını sırala
       }
     }
-    public Song get(int index){//tablo şarkılayı tek tek okuyabilsin diye index ile getiren metod
+    //sureye göre kısaadan uzuna sıralar(mode==1)
+    public void sortByDuration() {
+        if (size > 1) quickSort(0, size - 1, 1);
+    }
+
+    // Sarki adina gore A-Z siralar (mode = 2)
+    public void sortByTitle() {
+        if (size > 1) quickSort(0, size - 1, 2);
+    }
+
+    // Sanatci adina gore A-Z siralar (mode = 3)
+    public void sortByArtist() {
+        if (size > 1) quickSort(0, size - 1, 3);
+    }
+
+    // ID'ye gore kucukten buyuge siralar (mode = 4)
+    public void sortById() {
+        if (size > 1) quickSort(0, size - 1, 4);
+    }
+
+     public Song get(int index){//tablo şarkılayı tek tek okuyabilsin diye index ile getiren metod
       if(index>=0&&index<size){//eğer index geçerli bir sayı ise..
           return songs[index];//o şarkıyı döndür
       }

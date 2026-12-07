@@ -14,7 +14,13 @@ public CatalogPanel(DynamicSongArray katalog){
     this.katalog=katalog;//dışdarıdan gelen katalogu buraya bagladık
     setLayout(new BorderLayout(10,10));//ekranı üst ve orta alt diye bölmek için borderlayout kullandık
     String[] sutunlar={"ID","Şarkı Adı","Sanatçı","Süre(sn)"};//tablonun başlıkları
-    tableModel=new DefaultTableModel(sutunlar,0);//başta 0 satırlık boş tablo modeli açıyoruz
+    // hucrelere cift tiklayip el ile bozulmasini engelliyoruz (ClassCastException onlemi)
+    tableModel = new DefaultTableModel(sutunlar, 0) {
+        @Override
+        public boolean isCellEditable(int row, int column) {
+            return false; // tabloda dogrudan duzenleme kapali
+        }
+    };
     songTable=new JTable(tableModel);//modeli tabloya bağlıyoruz
    add(new JScrollPane(songTable),BorderLayout.CENTER);//Şarkı sayisi artınca kaydırma çubuğu çıksın diye scrollpane içine koyup ortaya yerleştirdik
 
@@ -22,21 +28,31 @@ public CatalogPanel(DynamicSongArray katalog){
     JButton addButton=new JButton("Şarkı Ekle");//ekleme butonu
     JButton  editButton =new JButton("Düzenle");
     JButton deleteButton =new JButton("Sil");//silme butonu
-    JButton sortButton = new JButton ("Süreye Göre Sırala");//quicksort sıralam butonu
+    JButton sortButton = new JButton("Süreye Göre Sırala"); // sureye gore quicksort
+    JButton sortTitleButton = new JButton("Ada Göre Sırala"); // ada gore A-Z quicksort
+    JButton sortArtistButton = new JButton("Sanatçıya Göre Sırala"); // sanatciya gore A-Z quicksort
 
-    bottomPanel.add(addButton);//tüm butonları alt panele yerleştiriyoruz
+    bottomPanel.add(addButton);
     bottomPanel.add(editButton);
     bottomPanel.add(deleteButton);
     bottomPanel.add(sortButton);
-    add(bottomPanel,BorderLayout.SOUTH);//alt paneli ekranın en altına ekledik
+    bottomPanel.add(sortTitleButton);
+    bottomPanel.add(sortArtistButton);
+    add(bottomPanel, BorderLayout.SOUTH);
 
-    //butonlara tiklanınca ne olacağını bağlıyoruz
-    addButton.addActionListener(e->sarkiEkle());//ekle tuşuna basinca sarkiEkle çalışsın
-    editButton.addActionListener(e->sarkiDuzenle());//düzenle tuşuna basınca sarkidüzenle çalışsın
-    deleteButton.addActionListener(e->sarkiSil());
-    sortButton.addActionListener(e-> {
+    addButton.addActionListener(e -> sarkiEkle());
+    editButton.addActionListener(e -> sarkiDuzenle());
+    deleteButton.addActionListener(e -> sarkiSil());
+    sortButton.addActionListener(e -> {
         katalog.sortByDuration();
-
+        refreshTable();
+    });
+    sortTitleButton.addActionListener(e -> { // ada gore sirala butonu
+        katalog.sortByTitle();
+        refreshTable();
+    });
+    sortArtistButton.addActionListener(e -> { // sanatciya gore sirala butonu
+        katalog.sortByArtist();
         refreshTable();
     });
 
@@ -59,6 +75,17 @@ public CatalogPanel(DynamicSongArray katalog){
 }
     public void setOnSongDeletedListener(SongDeleteListener listener){
         this.deleteListener=listener;
+    }
+    // MainFrame'in sag tik istek menusunu tabloya baglayabilmesi icin getter
+    public JTable getSongTable() {
+        return songTable;
+    }
+
+    // Tablodaki secili satirin gercek Song nesnesini ID uzerinden bulur (arama filtresi acikken bile dogru calisir)
+    public Song getSongAtRow(int row) {
+        if (row < 0 || row >= tableModel.getRowCount()) return null;
+        int id = (int) tableModel.getValueAt(row, 0); // satirin 0. sutunundaki ID
+        return katalog.binarySearchById(id); // ID ile katalogdan gercek Song nesnesini getir
     }
 public void refreshTable(){//katalog güncellendiğinde tabloyu yenileyen metod
     tableModel.setRowCount(0);//önce eski satirlari temziliyoruz üst üste binemesini engelleriz burda
