@@ -1,12 +1,14 @@
 package playlist;
 
 import model.Song;
+import datastructures.DynamicSongArray;
 
 import javax.swing.*;
 import javax.swing.table.DefaultTableModel;
 import java.awt.*;
 
 public class PlaylistPanel extends JPanel {
+    private DynamicSongArray catalog;
     private PlaylistManager manager;
     private DefaultListModel<String> playlistListModel;
     private JList<String> playlistJList;
@@ -14,7 +16,6 @@ public class PlaylistPanel extends JPanel {
     private DefaultTableModel songTableModel;
     private JTable songTable;
     private Song[] currentSongs; // sağdaki tabloda gösterilen şarkılar
-    private int nextSongId = 100;
 
     //mainframe deki renkler ile uyum
     private final Color bgDark = new Color(11,16,31);
@@ -23,7 +24,12 @@ public class PlaylistPanel extends JPanel {
     private final Color accentColor = new Color(56,189,248);
 
     public PlaylistPanel(PlaylistManager manager){
+        this(manager,null);
+    }
+
+    public PlaylistPanel(PlaylistManager manager,DynamicSongArray catalog){
         this.manager = manager;
+        this.catalog = catalog;
         this.currentSongs = new Song[0];
 
         setLayout(new BorderLayout(10,10));
@@ -196,24 +202,33 @@ public class PlaylistPanel extends JPanel {
                 return;
             }
 
-            //şarkı ekleye basınca şarkının adı,sanatçısı,süres, giriliyo
-            String title = JOptionPane.showInputDialog(this,"Şarkı adı:");
-            if (title == null || title.trim().isEmpty()) return;
+            if (catalog == null || catalog.getSize() == 0){
+                JOptionPane.showMessageDialog(this,"Katalogda şarkı yok!");
+                return;
+            }
 
-            String artist = JOptionPane.showInputDialog(this,"Sanatçı adı:");
-            if (artist == null || artist.trim().isEmpty()) return;
+            Song[] katalogSarkilari = new Song[catalog.getSize()];
+            for (int i = 0;i < catalog.getSize(); i++){
+                katalogSarkilari[i] = catalog.get(i);
+            }
 
-            String durText = JOptionPane.showInputDialog(this,"Süre (saniye):");
-            if (durText == null|| durText.trim().isEmpty()) return;
+            Song secilen = (Song) JOptionPane.showInputDialog(
+                    this,
+                    "Listeye eklenecek şarkıyı katalogdan seçin:",
+                    "Katalogdan Şarkı Ekle",
+                    JOptionPane.PLAIN_MESSAGE,
+                    null,
+                    katalogSarkilari,
+                    katalogSarkilari[0]
+            );
 
-            try {
-                int duration = Integer.parseInt(durText.trim());
-                //string to saniyeee
-                seciliListe.addLast(new Song(nextSongId++,title.trim(), artist.trim(), duration));
+            if (secilen != null){
+                if (seciliListe.containsSong(secilen)){
+                    JOptionPane.showMessageDialog(this,"Bu şarkı zaten listede mevcut!");
+                    return;
+                }
+                seciliListe.addLast(secilen);
                 refreshSongTable();
-
-            }catch (NumberFormatException ex){
-                JOptionPane.showMessageDialog(this,"Süre kısmıına sayı yazmalısın!");
             }
         });
 
@@ -248,7 +263,7 @@ public class PlaylistPanel extends JPanel {
     }
 
     //seçilen playlisti bulur
-    private DoublyLinkedPlaylist getSelectedPlaylist(){
+    public DoublyLinkedPlaylist getSelectedPlaylist(){
         String seciliAd = playlistJList.getSelectedValue();
         if (seciliAd == null){
             return null;
