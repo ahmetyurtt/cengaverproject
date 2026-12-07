@@ -6,6 +6,8 @@ import javax.swing.table.DefaultTableCellRenderer;
 import javax.swing.table.DefaultTableModel;
 import javax.swing.table.JTableHeader;
 
+
+
 import java.awt.*;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
@@ -35,6 +37,9 @@ public class RequestQueuePanel extends JPanel{
     //şu an çalan şarkıyı gösterir
     private JLabel nowPlayingLabel;
 
+    //şarkı çalınınca MainFrame'e haber vermek için
+    private Runnable onSongPlayedListener;
+
 
     public RequestQueuePanel(MusicPlayer player){
       this.player = player;
@@ -45,7 +50,7 @@ public class RequestQueuePanel extends JPanel{
 
       //başlık kısmı
 
-      JLabel title = new JLabel("Sırada Dinlenicekler",SwingConstants.CENTER);
+      JLabel title = new JLabel("Sırada Dinlenecekler",SwingConstants.CENTER);
       title.setForeground(ACCENT);
       title.setFont(new Font("SansSerif",Font.BOLD,22));
       add(title,BorderLayout.NORTH);
@@ -67,11 +72,11 @@ public class RequestQueuePanel extends JPanel{
       //alt çubuk ,çalan şarkı yazısı ve butonlar
       nowPlayingLabel = new JLabel(" Şu an çalan: -");
       nowPlayingLabel.setForeground(ACCENT);
-      nowPlayingLabel.setFont(new Font("SanSerif",Font.BOLD,14));
+      nowPlayingLabel.setFont(new Font("SansSerif",Font.BOLD,14));
 
       JButton playNowButton = new JButton("Sıradaki isteği şimdi çal");
       JButton nextButton = new JButton("Sonraki Şarkı");
-      JButton cancelButton = new JButton("Seçili isteği ipral et");
+      JButton cancelButton = new JButton("Seçili isteği iptal et");
 
       styleButton(playNowButton,ACCENT,BG_DARK);
       styleButton(nextButton,BUTTON_DARK,TEXT_COLOR);
@@ -87,6 +92,9 @@ public class RequestQueuePanel extends JPanel{
         }
         updateNowPlaying();
         refresh();
+        if(song != null && onSongPlayedListener != null){
+          onSongPlayedListener.run(); // MainFrame alt barını ve geçmişi günceller
+        }
         
       });
       //sonraki şarkı önce istek, istekler bitince çalma listesi
@@ -98,6 +106,9 @@ public class RequestQueuePanel extends JPanel{
        }
        updateNowPlaying();
        refresh();
+       if(song != null && onSongPlayedListener != null){
+        onSongPlayedListener.run();
+       }
       });
 
       //seçili isteği ipral eder
@@ -182,6 +193,11 @@ public class RequestQueuePanel extends JPanel{
         nowPlayingLabel.setText("Şuan çalan: " + current.getTitle() + "-" + current.getArtist());
       }
     }
+    public void setOnSongPlayedListener(Runnable listener){
+      this.onSongPlayedListener = listener;
+    }
+
+   
     public void attachRequestMenu(JTable catalogTable , IntFunction<Song> songAtRow){
       JPopupMenu menu = new JPopupMenu();
       menu.setBackground(PANEL_DARK);
