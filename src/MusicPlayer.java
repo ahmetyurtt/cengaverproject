@@ -19,6 +19,13 @@ public MusicPlayer(DoublyLinkedPlaylist playlist){
     this.playlist = playlist;
     this.playlistStarted = false;
 }
+//kullanıcı baska bir çalma listesini seçtiğinde oynatıcının listesini gunceller
+public void setPlaylist(DoublyLinkedPlaylist newPlaylist){
+    if(newPlaylist != null && this.playlist != newPlaylist){
+        this.playlist =newPlaylist;
+        this.playlistStarted = false; // yeni liste başlasın
+    }
+}
 
 // kullanıcı istek gönderdiğinde kuyruğun sonuna eklenir.
 public void addRequest(Song song){
