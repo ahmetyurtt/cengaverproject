@@ -73,7 +73,7 @@ public class DoublyLinkedPlaylist{
         PlaylistNode temp = head;
 
         while (temp != null){
-            if(temp.song.getTitle().equals(song.getTitle())){
+            if(temp.song.getId() == song.getId()){
 
 
                 if(temp == current){
@@ -144,7 +144,7 @@ public class DoublyLinkedPlaylist{
         PlaylistNode temp = head;
 
 
-        while (temp != null && !temp.song.getTitle().equals(song.getTitle())){
+        while (temp != null && temp.song.getId() != song.getId()){
             temp = temp.next;
         }
 
@@ -179,7 +179,7 @@ public class DoublyLinkedPlaylist{
     public void moveDown(Song song){
         PlaylistNode temp = head;
 
-        while (temp != null && !temp.song.getTitle().equals(song.getTitle())){
+        while (temp != null && temp.song.getId() != song.getId()){
             temp = temp.next;
         }
 
@@ -219,7 +219,7 @@ public class DoublyLinkedPlaylist{
         PlaylistNode temp = head;
 
         while (temp != null){
-            if(temp.song.getTitle().equals(song.getTitle())){
+            if(temp.song.getId() == song.getId()){
                 return true;
             }
             temp = temp.next;
