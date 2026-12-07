@@ -76,4 +76,47 @@ public class DynamicSongArrayTest {
         assertEquals(220,katalog.get(1).getDurationInSeconds());
         assertEquals(300,katalog.get(2).getDurationInSeconds());
     }
+    @Test
+    public void testSortByTitleAndArtist() { // ada ve sanatciya gore A-Z siralama testi
+        DynamicSongArray katalog = new DynamicSongArray();
+        katalog.add(new Song(1, "Zeybek", "Tarkan", 210));
+        katalog.add(new Song(2, "Adini Sen Koy", "Muslum Gurses", 250));
+        katalog.add(new Song(3, "Gulpembe", "Baris Manco", 300));
+
+        katalog.sortByTitle();
+        assertEquals("Adini Sen Koy", katalog.get(0).getTitle());
+        assertEquals("Gulpembe", katalog.get(1).getTitle());
+        assertEquals("Zeybek", katalog.get(2).getTitle());
+
+        katalog.sortByArtist();
+        assertEquals("Baris Manco", katalog.get(0).getArtist());
+        assertEquals("Muslum Gurses", katalog.get(1).getArtist());
+        assertEquals("Tarkan", katalog.get(2).getArtist());
+    }
+
+    @Test
+    public void testBinarySearchByTitle() { // ada gore ikili arama testi
+        DynamicSongArray katalog = new DynamicSongArray();
+        katalog.add(new Song(1, "Zeybek", "Tarkan", 210));
+        katalog.add(new Song(2, "Gulpembe", "Baris Manco", 300));
+        katalog.add(new Song(3, "Begonvil", "Sezen Aksu", 240));
+
+        Song bulunan = katalog.binarySearchByTitle("gulpembe");
+        assertNotNull(bulunan);
+        assertEquals(2, bulunan.getId());
+        assertNull(katalog.binarySearchByTitle("Yok Boyle Sarki"));
+    }
+
+    @Test
+    public void testBinarySearchAfterDurationSort() { // sureye gore siralandiktan sonra ID aramasi bozulmamali
+        DynamicSongArray katalog = new DynamicSongArray();
+        katalog.add(new Song(1, "Uzun", "A", 400));
+        katalog.add(new Song(2, "Kisa", "B", 120));
+        katalog.add(new Song(3, "Orta", "C", 250));
+
+        katalog.sortByDuration(); // ID sirasi bozuldu (2, 3, 1 oldu)
+        Song bulunan = katalog.binarySearchById(1); // icinde sortById calisacagi icin bulmali
+        assertNotNull(bulunan);
+        assertEquals(1, bulunan.getId());
+    }
 }
