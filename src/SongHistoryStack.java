@@ -3,7 +3,7 @@ import model.Song;
 public class SongHistoryStack {
     private StackNode top; // Stackin en üstündeki düğümü temsil ediyor
     private int size; //Şarkı sayısı
-    private final int MAX_CAPACİTY=30;//Maksimum kapasite 30 oldu
+    private final int MAX_CAPACITY=30;//Maksimum kapasite 30 oldu
 //Constructor 
 public SongHistoryStack(){
     this.top=null; //stack boş
@@ -13,7 +13,7 @@ public SongHistoryStack(){
 public void push(Song song){
     if(song==null)
         return;
-    if(size>=MAX_CAPACİTY){
+    if(size>=MAX_CAPACITY){
         removeBottomNode();//Max kapasiteye çıkınca en alttaki şarkıyı siler
     }
     StackNode newNode=new StackNode(song);
@@ -60,10 +60,7 @@ public boolean isEmpty(){
 public int getSize(){
     return size;
 }
-//Arayüzdeki listeyi güncellemek için en üsteki  şarkıyı verir
-public StackNode gettop(){
-    return top;
-}
+
 //Geçmişteki şarkıları yazdırıcı
 public void printStack(){
     if(isEmpty()){
