@@ -59,18 +59,18 @@ public class FileManager {
         }
     }
 
-    // Çalma listesi verilerini txt dosyasına kaydeden kod
+      // Calma listesi verilerini txt dosyasina kaydeden kod
     public static void savePlaylists(PlaylistManager manager) {
         try (BufferedWriter writer = new BufferedWriter(new FileWriter(PLAYLIST_FILE))) {
-            for (int i=0;i<manager.getSize();i++) {
-                DoublyLinkedPlaylist playlist=manager.getPlaylist(i);
-                writer.write("Playlist :" +playlist.getName());
+            for (int i = 0; i < manager.getSize(); i++) {
+                DoublyLinkedPlaylist playlist = manager.getPlaylist(i);
+                writer.write("PLAYLIST;" + playlist.getName()); // okuma ile birebir ayni etiket
                 writer.newLine();
 
                 Song[] songs = playlist.getAllSongs();
-                for(int j=0;j<songs.length;j++){
-                    Song s=songs[j];
-                    writer.write("SONG;" + s.getId()+";"+s.getTitle()+";"+s.getArtist()+";"+s.getDurationInSeconds());
+                for (int j = 0; j < songs.length; j++) {
+                    Song s = songs[j];
+                    writer.write("SONG;" + s.getId() + ";" + s.getTitle() + ";" + s.getArtist() + ";" + s.getDurationInSeconds());
                     writer.newLine();
                 }
             }
@@ -79,9 +79,8 @@ public class FileManager {
         }
     }
 
-    // Çalma listesi txt dosyasını okuyup liste olarak döndüren kod
+    // Calma listesi txt dosyasini okuyup PlaylistManager'a yukleyen kod
     public static void loadPlaylists(PlaylistManager manager) {
-    
         File file = new File(PLAYLIST_FILE);
         if (!file.exists()) {
             return;
@@ -89,31 +88,30 @@ public class FileManager {
 
         try (BufferedReader reader = new BufferedReader(new FileReader(file))) {
             String line;
-            DoublyLinkedPlaylist currentPlaylist=null;
+            DoublyLinkedPlaylist currentPlaylist = null;
             while ((line = reader.readLine()) != null) {
-                if (!line.trim().isEmpty()) {
+                if (line.trim().isEmpty()) { // bos satirlari atla (unlem kaldirildi!)
                     continue;
                 }
 
-                if(line.startsWith("PLAYLIST")){
-                    String playlistName=line.substring("PLAYLİST".length()).trim();
+                if (line.startsWith("PLAYLIST;")) {
+                    String playlistName = line.substring("PLAYLIST;".length()).trim(); // Ingilizce I ile dogru uzunluk
                     currentPlaylist = new DoublyLinkedPlaylist(playlistName);
                     manager.addPlaylist(currentPlaylist);
-                }else if(line.startsWith("SONG")&& currentPlaylist!=null){
-                    String[] parts =line.split(";");
-                    if(parts.length==5){
-                        int id=Integer.parseInt(parts[4].trim());
-                        String title=parts[2].trim();
-                        String artist=parts[3].trim();
-                        int duration=Integer.parseInt(parts[4].trim());
-                        currentPlaylist.addLast(new Song(id,title,artist,duration));
+                } else if (line.startsWith("SONG;") && currentPlaylist != null) {
+                    String[] parts = line.split(";");
+                    if (parts.length == 5) {
+                        int id = Integer.parseInt(parts[1].trim()); // ID 1. sutunda (4 degil!)
+                        String title = parts[2].trim();
+                        String artist = parts[3].trim();
+                        int duration = Integer.parseInt(parts[4].trim());
+                        currentPlaylist.addLast(new Song(id, title, artist, duration));
                     }
                 }
             }
-        } catch (IOException e) {
+        } catch (Exception e) {
             System.out.println("Çalma listesi okuma hatası: " + e.getMessage());
         }
-        
     }
 
     // Şarkı kataloğu şarkılarını txt dosyasına kaydeden kod
