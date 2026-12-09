@@ -109,6 +109,13 @@ public class PlaylistManager {
             playlists[i].removeSongById(songId);
         }
     }
+    //tüm şarkılar güncellensin
+    public void updateSongInAllPlaylists(Song updated) {
+        if (updated == null) return;
+        for (int i = 0; i < size; i++) {
+            playlists[i].updateSong(updated);
+        }
+    }
 
 
 

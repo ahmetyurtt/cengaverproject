@@ -29,6 +29,7 @@ public class DoublyLinkedPlaylist{
     //çalma listesinin adı ve toplam şarkı sayısı private olduğundan bunlar ile döner
 
     public void addLast(Song song){
+        if (song == null) return;
 
         PlaylistNode yeniVagon = new PlaylistNode(song);
 
@@ -70,6 +71,7 @@ public class DoublyLinkedPlaylist{
     }
 
     public void removeSong(Song song){
+        if (song == null) return;
         PlaylistNode temp = head;
 
         while (temp != null){
@@ -141,6 +143,7 @@ public class DoublyLinkedPlaylist{
     }
 
     public void moveUp(Song song){
+        if (song == null) return;
         PlaylistNode temp = head;
 
 
@@ -177,6 +180,7 @@ public class DoublyLinkedPlaylist{
     }
 
     public void moveDown(Song song){
+        if (song == null) return;
         PlaylistNode temp = head;
 
         while (temp != null && temp.song.getId() != song.getId()){
@@ -293,6 +297,34 @@ public class DoublyLinkedPlaylist{
         }
 
         return current.song.getTitle() + " - " + current.song.getArtist();
+    }
+
+    // seçilen şarkıyı aktif yapar ve sonrakine tıklanınca burdan devam eder
+    public Song playSong(Song song) {
+        if (song == null) return null;
+        PlaylistNode temp = head;
+        while (temp != null) {
+            if (temp.song.getId() == song.getId()) {
+                current = temp;
+                return current.song;
+            }
+            temp = temp.next;
+        }
+        return null;
+    }
+
+    // katalogdaki düzenlenen şarkı burda da düzenlenir
+    public void updateSong(Song updated) {
+        if (updated == null) return;
+        PlaylistNode temp = head;
+        while (temp != null) {
+            if (temp.song.getId() == updated.getId()) {
+                temp.song.setTitle(updated.getTitle());
+                temp.song.setArtist(updated.getArtist());
+                temp.song.setDurationInSeconds(updated.getDurationInSeconds());
+            }
+            temp = temp.next;
+        }
     }
 
 

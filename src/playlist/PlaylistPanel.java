@@ -6,6 +6,12 @@ import datastructures.DynamicSongArray;
 import javax.swing.*;
 import javax.swing.table.DefaultTableModel;
 import java.awt.*;
+import javax.swing.table.DefaultTableCellRenderer;
+import javax.swing.table.JTableHeader;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
+import java.util.function.BiConsumer;
+import java.util.function.Consumer;
 
 public class PlaylistPanel extends JPanel {
     private DynamicSongArray catalog;
@@ -16,6 +22,16 @@ public class PlaylistPanel extends JPanel {
     private DefaultTableModel songTableModel;
     private JTable songTable;
     private Song[] currentSongs; // sağdaki tabloda gösterilen şarkılar
+    private BiConsumer<DoublyLinkedPlaylist, Song> songPlayListener;
+    private Consumer<DoublyLinkedPlaylist> playlistDeletedListener;
+
+    public void setOnSongPlayListener(BiConsumer<DoublyLinkedPlaylist, Song> l) {
+        this.songPlayListener = l;
+    }
+
+    public void setOnPlaylistDeletedListener(Consumer<DoublyLinkedPlaylist> l) {
+        this.playlistDeletedListener = l;
+    }
 
     //mainframe deki renkler ile uyum
     private final Color bgDark = new Color(11,16,31);
@@ -57,7 +73,10 @@ public class PlaylistPanel extends JPanel {
         playlistJList.setForeground(textColor);
         playlistJList.setFont(new Font("SansSerif",Font.PLAIN,14));
 
-        leftPanel.add(new JScrollPane(playlistJList),BorderLayout.CENTER);
+        JScrollPane leftScroll = new JScrollPane(playlistJList);
+        leftScroll.getViewport().setBackground(bgDark);
+        leftScroll.setBorder(BorderFactory.createLineBorder(new Color(51, 65, 85)));
+        leftPanel.add(leftScroll, BorderLayout.CENTER);
 
         //sol alt butonlar
         JPanel leftButtons = new JPanel(new GridLayout(1,2,6,0));
@@ -81,7 +100,7 @@ public class PlaylistPanel extends JPanel {
         rightPanel.add(rightTitle, BorderLayout.NORTH);
 
         //tablo sutun basliklari
-        String[] columns = {"Sıra","Şarkı Adı","Sanatçı","Süre (sn)"};
+        String[] columns = {"Sıra", "Şarkı Adı", "Sanatçı", "Süre"};
         //çift tıklaınca bozulmasın diye aşağıdaki
         songTableModel = new DefaultTableModel(columns,0){
             @Override
@@ -92,12 +111,44 @@ public class PlaylistPanel extends JPanel {
 
         songTable = new JTable(songTableModel);
         songTable.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
-        //aynı anda only 1 şarkı
-        songTable.setRowHeight(26);
-        songTable.setBackground(bgDark);
+        songTable.setRowHeight(28);
+        songTable.setBackground(new Color(15, 23, 42));
         songTable.setForeground(textColor);
-        songTable.setFont(new Font("SansSerif", Font.PLAIN,13));
-        rightPanel.add(new JScrollPane(songTable),BorderLayout.CENTER);
+        songTable.setFont(new Font("SansSerif", Font.PLAIN, 13));
+        songTable.setGridColor(new Color(51, 65, 85));
+        songTable.setSelectionBackground(accentColor);
+        songTable.setSelectionForeground(bgDark);
+        songTable.setFillsViewportHeight(true);
+
+        JTableHeader header = songTable.getTableHeader();
+        header.setBackground(panelDark);
+        header.setForeground(accentColor);
+        header.setFont(new Font("SansSerif", Font.BOLD, 14));
+        header.setReorderingAllowed(false);
+
+        DefaultTableCellRenderer center = new DefaultTableCellRenderer();
+        center.setHorizontalAlignment(SwingConstants.CENTER);
+        songTable.getColumnModel().getColumn(0).setCellRenderer(center);
+        songTable.getColumnModel().getColumn(3).setCellRenderer(center);
+        songTable.getColumnModel().getColumn(0).setMaxWidth(70);
+
+        JScrollPane songScroll = new JScrollPane(songTable);
+        songScroll.getViewport().setBackground(bgDark);
+        songScroll.setBorder(BorderFactory.createLineBorder(new Color(51, 65, 85)));
+        rightPanel.add(songScroll, BorderLayout.CENTER);
+
+        songTable.addMouseListener(new MouseAdapter() {
+            @Override
+            public void mouseClicked(MouseEvent e) {
+                if (e.getClickCount() == 2 && songPlayListener != null) {
+                    int row = songTable.rowAtPoint(e.getPoint());
+                    DoublyLinkedPlaylist secili = getSelectedPlaylist();
+                    if (secili != null && row >= 0 && row < currentSongs.length) {
+                        songPlayListener.accept(secili, currentSongs[row]);
+                    }
+                }
+            }
+        });
 
         //sağ alt butonlar
         JPanel rightButtons = new JPanel(new FlowLayout(FlowLayout.CENTER,10,5));
@@ -157,8 +208,13 @@ public class PlaylistPanel extends JPanel {
                     JOptionPane.YES_NO_OPTION
             );
             if (onay == JOptionPane.YES_OPTION){
-                manager.removePlaylist(seciliAd); //sildik managerdan
+                DoublyLinkedPlaylist silinen = manager.findPlaylistByName(seciliAd);
+                manager.removePlaylist(seciliAd);
+                if (playlistDeletedListener != null && silinen != null) {
+                    playlistDeletedListener.accept(silinen);
+                }
                 refreshPlaylistList();
+                if (manager.getSize() > 0) playlistJList.setSelectedIndex(0);
                 refreshSongTable();
             }
         });
@@ -247,6 +303,7 @@ public class PlaylistPanel extends JPanel {
         });
 
         refreshPlaylistList();
+        if (manager.getSize() > 0) playlistJList.setSelectedIndex(0);
 
     }
 
@@ -291,11 +348,13 @@ public class PlaylistPanel extends JPanel {
         //bagli listeyi normal listeye aktardık
         for (int i = 0;i < currentSongs.length;i++){
             Song s = currentSongs[i];
+            int sec = s.getDurationInSeconds();
+            String sure = String.format("%d:%02d", sec / 60, sec % 60);
             songTableModel.addRow(new Object[]{
-                    i + 1, //sıra no (1den basliyo)
+                    i + 1,
                     s.getTitle(),
                     s.getArtist(),
-                    s.getDurationInSeconds()
+                    sure
             });
         }
 
