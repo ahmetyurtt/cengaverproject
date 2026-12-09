@@ -8,13 +8,17 @@ import javax.swing.border.EmptyBorder;
 import javax.swing.border.LineBorder;
 import javax.swing.table.DefaultTableCellRenderer;
 import javax.swing.table.JTableHeader;
-
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
+import java.util.function.Consumer;
 
 public class CatalogPanel extends JPanel{//swing ile katalog ekranı oluşturmak için jpanelden miras aldık
     private DynamicSongArray katalog;//verileri çekeceğimiz kendi dinamik dizimiz
     private DefaultTableModel tableModel;//tablonun satır ve sütun verilerini tutan kısım burası
     private JTable songTable;//ekranda gözükecek olan asıl tablo
     private SongDeleteListener deleteListener;//şarkı silinince tetiklenecek dinleyici
+    private SongUpdateListener updateListener;
+    private Consumer<Song> playListener;
     // diger sekmelerle ayni koyu tema renk paleti
     private final Color BG_DARK = new Color(11, 16, 31);
     private final Color PANEL_DARK = new Color(21, 29, 51);
@@ -31,7 +35,7 @@ public class CatalogPanel extends JPanel{//swing ile katalog ekranı oluşturmak
         setBorder(new EmptyBorder(15, 15, 15, 15));
         // kenarlardan 15px boşluk bıraktım
 
-        String[] sutunlar = {"ID", "Şarkı Adı", "Sanatçı", "Süre (sn)"};
+        String[] sutunlar = {"ID", "Şarkı Adı", "Sanatçı", "Süre"};
         tableModel = new DefaultTableModel(sutunlar, 0) {
             @Override
             public boolean isCellEditable(int row, int column) { return false; } // hücreler düzenlenemesin
@@ -122,11 +126,24 @@ public class CatalogPanel extends JPanel{//swing ile katalog ekranı oluşturmak
             refreshTable();
         });
         // tümünü göster diyince kutuyu temizleyip tabloyu yeniliyo
+        searchField.addActionListener(e -> sarkiAra(searchField.getText()));
+        songTable.addMouseListener(new MouseAdapter() {
+            @Override
+            public void mouseClicked(MouseEvent e) {//mouse ile çift tıklama işlemi
+                if (e.getClickCount() == 2 && playListener != null) {
+                    int row = songTable.rowAtPoint(e.getPoint());
+                    Song s = getSongAtRow(row);
+                    if (s != null) playListener.accept(s);
+                }
+            }
+        });
         refreshTable(); // açılışta tabloyu doldur
     }
     public void setOnSongDeletedListener(SongDeleteListener listener){
         this.deleteListener=listener;
     }
+    public void setOnSongUpdatedListener(SongUpdateListener l) { this.updateListener = l; }
+    public void setOnSongPlayListener(Consumer<Song> l) { this.playListener = l; }
     // MainFrame'in sag tik istek menusunu tabloya baglayabilmesi icin getter
     public JTable getSongTable() {
         return songTable;
@@ -135,14 +152,17 @@ public class CatalogPanel extends JPanel{//swing ile katalog ekranı oluşturmak
     // Tablodaki secili satirin gercek Song nesnesini ID uzerinden bulur (arama filtresi acikken bile dogru calisir)
     public Song getSongAtRow(int row) {
         if (row < 0 || row >= tableModel.getRowCount()) return null;
-        int id = (int) tableModel.getValueAt(row, 0); // satirin 0. sutunundaki ID
-        return katalog.binarySearchById(id); // ID ile katalogdan gercek Song nesnesini getir
+        int id = (int) tableModel.getValueAt(row, 0);
+        for (int i = 0; i < katalog.getSize(); i++) {
+            if (katalog.get(i).getId() == id) return katalog.get(i);
+        }
+        return null;
     }
 public void refreshTable(){//katalog güncellendiğinde tabloyu yenileyen metod
     tableModel.setRowCount(0);//önce eski satirlari temziliyoruz üst üste binemesini engelleriz burda
     for(int i=0;i< katalog.getSize();i++) {//katalogdaki tüm şarkıları geziyoruz
         Song s = katalog.get(i);//sıradaki şarkıyı aldık
-        Object[] satir = {s.getId(), s.getTitle(), s.getArtist(), s.getDurationInSeconds()};//şarkının bilgilerini tek satıra dizdik
+        Object[] satir = {s.getId(), s.getTitle(), s.getArtist(), formatDuration(s.getDurationInSeconds())};//şarkının bilgilerini tek satıra dizdik
         tableModel.addRow(satir);//oluşturduğumuz satiri tabloya ekledik
     }
 }
@@ -168,7 +188,9 @@ private void sarkiEkle(){
                 yeniId=katalog.get(i).getId()+1;
             }
         }
-        katalog.add(new Song(yeniId,ad.trim(),sanatci.trim(),sure));//kataloğa ekledik
+        ad = ad.trim().replace(";", ",");
+        sanatci = sanatci.trim().replace(";", ",");
+        katalog.add(new Song(yeniId, ad, sanatci, sure));//kataloğa ekledik
         refreshTable();//tabloyu güncelledik
 
     }
@@ -182,10 +204,12 @@ private void sarkiDuzenle(){//tabloda seçili olan şarkıyı silen metod
         JOptionPane.showMessageDialog(this,"Lütfen düzenlemek için tablodan bir şarkı seçin!");
         return;
     }
-    int id=(int)tableModel.getValueAt(seciliSatir,0);//id'yi aldık
-    String eskiAd=(String)tableModel.getValueAt(seciliSatir,1);
-    String eskiSanatci=(String)tableModel.getValueAt(seciliSatir,2);
-    int eskiSure=(int)tableModel.getValueAt(seciliSatir,3);
+    Song seciliSarki = getSongAtRow(seciliSatir);
+    if (seciliSarki == null) return;
+    int id = seciliSarki.getId();
+    String eskiAd = seciliSarki.getTitle();
+    String eskiSanatci = seciliSarki.getArtist();
+    int eskiSure = seciliSarki.getDurationInSeconds();
 
     String yeniAd=JOptionPane.showInputDialog(this,"Yeni Şarkı Adı:",eskiAd);//eski adı kutuda hazır getirdik
     if(yeniAd==null||yeniAd.trim().isEmpty())return;
@@ -202,7 +226,10 @@ private void sarkiDuzenle(){//tabloda seçili olan şarkıyı silen metod
             JOptionPane.showMessageDialog(this,"Süre 0'dan büyük bir sayı olmalıdır!");
             return;
         }
-        katalog.updateSong(id,yeniAd.trim(),yeniSanatci.trim(),yeniSure);//dizide güncelle
+        yeniAd = yeniAd.trim().replace(";", ",");
+        yeniSanatci = yeniSanatci.trim().replace(";", ",");
+        katalog.updateSong(id, yeniAd, yeniSanatci, yeniSure);
+        if (updateListener != null) updateListener.onSongUpdated(seciliSarki);
         refreshTable();
     }
     catch (NumberFormatException ex){
@@ -233,13 +260,14 @@ private void sarkiAra(String aranan){//arama kutusuna yazılan kelimeye göre  t
     for(int i=0;i<katalog.getSize();i++){//tüm şarkıları geziyoruz
         Song s=katalog.get(i);
         if(s.getTitle().toLowerCase().contains(kelime)||s.getArtist().toLowerCase().contains(kelime)){
-            Object[] satir={s.getId(),s.getTitle(),s.getArtist(),s.getDurationInSeconds()};
+            Object[] satir = {s.getId(), s.getTitle(), s.getArtist(), formatDuration(s.getDurationInSeconds())};
             tableModel.addRow(satir);//eklenen şarkıyı tabloya ekle
         }
     }
 }
     // tablo görünüm ayarları
     private void styleTable() {
+        songTable.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         songTable.setBackground(BAR_DARK);
         songTable.setForeground(TEXT_COLOR);
         songTable.setFont(new Font("SansSerif", Font.PLAIN, 13));
@@ -275,5 +303,8 @@ private void sarkiAra(String aranan){//arama kutusuna yazılan kelimeye göre  t
         btn.setFocusPainted(false); // tıklayınca çıkan odak çerçevesini kapat
         btn.setOpaque(true);
         btn.setBorderPainted(false); // kenarlık olmasın
+    }
+    private String formatDuration(int sec) {
+        return String.format("%d:%02d", sec / 60, sec % 60);
     }
 }
