@@ -128,4 +128,41 @@ public class LinkedQueue {
         }
         return result;
     }
+    // Katalogdan silinen şarkıların kuyruktaki tüm kopyalarını temizler
+    public void cancelAll(int songId){
+        while (front != null && front.song.getId() == songId){
+            dequeue();
+        }
+        if(front == null){
+            return;
+        }
+        QueueNode current = front;
+        while (current.next != null){
+            if(current.next.song.getId() == songId){
+                if(current.next == rear)rear = current;
+                    
+                    current.next = current.next.next;
+            }
+                else{
+                    current = current.next;
+                }
+            }
+            }
+        
+
+        public void updateSong(Song updated){
+            if(updated == null) return;
+            QueueNode current = front;
+            while(current != null){
+                if(current.song.getId() == updated.getId()){
+                current.song.setTitle(updated.getTitle());
+                current.song.setArtist(updated.getArtist());
+                current.song.setDurationInSeconds(updated.getDurationInSeconds());
+            }
+            current = current.next;
+                
+            
+        
+    }
+}
 }

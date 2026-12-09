@@ -39,7 +39,10 @@ public class RequestQueuePanel extends JPanel{
 
     //şarkı çalınınca MainFrame'e haber vermek için
     private Runnable onSongPlayedListener;
-
+    private Runnable onBeforePlayNextListener;
+    public void setOnBeforePlayNextListener(Runnable l){
+      this.onBeforePlayNextListener = l;
+    }
 
     public RequestQueuePanel(MusicPlayer player){
       this.player = player;
@@ -55,7 +58,7 @@ public class RequestQueuePanel extends JPanel{
       title.setFont(new Font("SansSerif",Font.BOLD,22));
       add(title,BorderLayout.NORTH);
 
-      String[] columns = {"Sıra","Şarkı","Sanatçı","Süre(sn)"};
+      String[] columns = {"Sıra","Şarkı","Sanatçı","Süre"};
       tableModel = new DefaultTableModel(columns,0){
         public boolean isCellEditable(int row,int column){
             return false;
@@ -100,6 +103,7 @@ public class RequestQueuePanel extends JPanel{
       //sonraki şarkı önce istek, istekler bitince çalma listesi
 
       nextButton.addActionListener(e ->{
+        if(onBeforePlayNextListener != null) onBeforePlayNextListener.run();
        Song song = player.playNext();
        if(song == null){
         JOptionPane.showMessageDialog(this, "Çalınacak şarkı kalmadı!", "Uyarı",JOptionPane.WARNING_MESSAGE);
@@ -169,6 +173,8 @@ public class RequestQueuePanel extends JPanel{
       btn.setForeground(fgColor);
       btn.setFont(new Font("SansSerif",Font.BOLD, 13));
       btn.setFocusPainted(false);
+      btn.setOpaque(true);
+      btn.setBorderPainted(false);
     }
 
     public void refresh(){
@@ -176,12 +182,14 @@ public class RequestQueuePanel extends JPanel{
       Song[] requests = player.getRequests();
       for(int i= 0; i< requests.length;i++){
         Song s = requests[i];
-        tableModel.addRow(new Object[]{
+        int sec = s.getDurationInSeconds();
+        tableModel.addRow(new Object[]{i + 1,s.getTitle(),s.getArtist(),String.format("%d:%02d",sec / 60 , sec % 60)
 
         
-          i+1,s.getTitle(),s.getArtist(),s.getDurationInSeconds()
+   
         });
       }
+      updateNowPlaying();
     }
 
     private void updateNowPlaying(){

@@ -26,6 +26,42 @@ public void setPlaylist(DoublyLinkedPlaylist newPlaylist){
         this.playlistStarted = false; // yeni liste başlasın
     }
 }
+//çalma listesinin ortasındaki belirli bir şarkıdan başlatır
+public Song playFromPlaylist(DoublyLinkedPlaylist target , Song song){
+    if(target == null || song == null)return  null;
+    this.playlist = target;
+    Song started = target.playSong(song);
+    if(started != null){
+        //sonraki deyince 1 e dönmesin buradan devam etsin
+        this.playlistStarted = true; 
+        this.currentSong = started;
+    }
+    return started;
+}
+
+//katalogdan direkt çalma veya önceki sonrası senkronu için
+public void setCurrentSong(Song song){
+    this.currentSong = song;
+}
+// aktif çalma listesi silinirse referansı fgübeli bir şekilde sıfırlar
+public void handlePlaylistDeleted(DoublyLinkedPlaylist deleted,DoublyLinkedPlaylist fallback){
+    if(this.playlist == deleted){
+        this.playlist = fallback;
+        this.playlistStarted = false;
+    }
+}
+public void cancelAllRequests(int songId){
+    requestQueue.cancelAll(songId);
+}
+public void updateSong(Song updated){
+    requestQueue.updateSong(updated);
+    if(currentSong != null && updated != null && currentSong.getId() == updated.getId()){
+        currentSong.setTitle(updated.getTitle());
+        currentSong.setArtist(updated.getArtist());
+        currentSong.setDurationInSeconds(updated.getDurationInSeconds());
+
+    }
+}
 
 // kullanıcı istek gönderdiğinde kuyruğun sonuna eklenir.
 public void addRequest(Song song){
@@ -67,6 +103,10 @@ if(!requestQueue.isEmpty()){
 
     return currentSong;
 }
+if(playlist == null){
+    currentSong = null;
+    return null;
+}
 
 Song song;
 
@@ -86,7 +126,8 @@ if(song != null){
 
     return song;
 }
-
+playlistStarted = false;
+currentSong = null;
 System.out.println("UYARI : Calinacak sarki kalmadi!");
 return null;
 
