@@ -1,33 +1,33 @@
 import datastructures.DynamicSongArray;
 import java.awt.BorderLayout;
 import java.awt.Color;
+import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.Font;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
+import javax.swing.BorderFactory;
 import javax.swing.JButton;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
-import javax.swing.JList;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
+import javax.swing.JProgressBar;
 import javax.swing.JScrollPane;
 import javax.swing.JTabbedPane;
+import javax.swing.JTable;
 import javax.swing.SwingConstants;
+import javax.swing.Timer;
+import javax.swing.table.DefaultTableCellRenderer;
+import javax.swing.table.DefaultTableModel;
+import javax.swing.table.JTableHeader;
 import model.Song;
 import playlist.DoublyLinkedPlaylist;
 import playlist.PlaylistManager;
 import playlist.PlaylistPanel;
 import ui.CatalogPanel;
-import java.awt.Dimension;
-import javax.swing.BorderFactory;
-import javax.swing.DefaultListModel;
-import javax.swing.JTable;
-import javax.swing.table.DefaultTableCellRenderer;
-import javax.swing.table.DefaultTableModel;
-import javax.swing.table.JTableHeader;
 
 // Yunus - Uygulamanın Ana Swing Ekranı ve modül entegrasyonu
 public class MainFrame extends JFrame {
@@ -41,7 +41,11 @@ public class MainFrame extends JFrame {
     private PlaylistManager playlistManager;
     private DynamicSongArray catalog;
     private MusicPlayer musicPlayer;
-    private int testSongCounter = 1;
+    private JProgressBar progressBar;
+    private JLabel timeLabel;
+    private Timer playbackTimer;
+    private int elapsedSeconds = 0;
+    private JButton btnPlay;
 
     public MainFrame() {
        songHistoryStack = new SongHistoryStack();
@@ -80,6 +84,12 @@ public class MainFrame extends JFrame {
             }
         });
 
+        Runtime.getRuntime().addShutdownHook(new Thread(() -> {
+     FileManager.saveHistory(songHistoryStack);
+        FileManager.saveCatalog(catalog);
+        FileManager.savePlaylists(playlistManager);
+}));
+
         setTitle("CENGaverler Müzik Uygulaması");
         setLayout(new BorderLayout());
         setSize(900, 600);
@@ -108,21 +118,78 @@ public class MainFrame extends JFrame {
 
         queuePanel.attachRequestMenu(catalogPanel.getSongTable(), row -> catalogPanel.getSongAtRow(row));
 
+
+        javax.swing.JPopupMenu catalogPopup = catalogPanel.getSongTable().getComponentPopupMenu();
+        if (catalogPopup != null) {
+         javax.swing.JMenuItem crossSearchItem = new javax.swing.JMenuItem("Hangi Listelerde Var?");
+        crossSearchItem.addActionListener(e -> {
+        int row = catalogPanel.getSongTable().getSelectedRow();
+        Song secilen = catalogPanel.getSongAtRow(row);
+        if (secilen != null) showPlaylistsContainingSong(secilen);
+        else JOptionPane.showMessageDialog(MainFrame.this, "Lütfen önce tablodan bir şarkı seçin!");
+         });
+         catalogPopup.addSeparator();
+         catalogPopup.add(crossSearchItem);
+        }
         
         queuePanel.setOnSongPlayedListener(() -> {
             if (currentSong != null) {
                 songHistoryStack.push(currentSong);
             }
             currentSong = musicPlayer.getCurrentSong();
-            if (currentSong != null) {
-                nowPlayingLabel.setText("  Şu An Çalan: " + currentSong.toString());
-            }
+            startPlaybackForCurrentSong();
             refreshHistoryList();
         });
 
+
+            catalogPanel.setOnSongPlayListener(secilenSarki -> {
+        if (currentSong != null) songHistoryStack.push(currentSong);
+         currentSong = secilenSarki;
+         musicPlayer.setCurrentSong(secilenSarki);
+        startPlaybackForCurrentSong();
+        queuePanel.refresh();
+        refreshHistoryList();
+        });
+
+        playlistPanel.setOnSongPlayListener((seciliListe, secilenSarki) -> {
+         if (currentSong != null) songHistoryStack.push(currentSong);
+        playlist = seciliListe;
+         currentSong = musicPlayer.playFromPlaylist(seciliListe, secilenSarki);
+         startPlaybackForCurrentSong();
+        queuePanel.refresh();
+         refreshHistoryList();
+        });
+
+        playlistPanel.setOnPlaylistDeletedListener(silinenListe -> {
+        DoublyLinkedPlaylist yedek = playlistManager.getSize() > 0 ? playlistManager.getPlaylist(0) : null;
+        if (playlist == silinenListe) playlist = yedek;
+        musicPlayer.handlePlaylistDeleted(silinenListe, yedek);
+        });
+        
+            catalogPanel.setOnSongUpdatedListener(u -> {
+     playlistManager.updateSongInAllPlaylists(u);
+     musicPlayer.updateSong(u);
+     songHistoryStack.updateSong(u);
+        if (currentSong != null && currentSong.getId() == u.getId()) {
+        currentSong.setTitle(u.getTitle()); currentSong.setArtist(u.getArtist());
+        currentSong.setDurationInSeconds(u.getDurationInSeconds());
+        updateNowPlayingLabel();
+        }
+        playlistPanel.refreshSongTable(); queuePanel.refresh(); refreshHistoryList();
+        });
+        queuePanel.setOnBeforePlayNextListener(() -> {
+        DoublyLinkedPlaylist secili = playlistPanel.getSelectedPlaylist();
+        if (secili != null) { playlist = secili; musicPlayer.setPlaylist(secili); }
+        });
+
+
+
+
+
+
         catalogPanel.setOnSongDeletedListener(deletedSongId -> {
             playlistManager.removeSongFromAllPlaylists(deletedSongId);
-            musicPlayer.cancelRequest(deletedSongId);
+            musicPlayer.cancelAllRequests(deletedSongId);
             songHistoryStack.removeById(deletedSongId);
 
             playlistPanel.refreshSongTable();
@@ -134,7 +201,7 @@ public class MainFrame extends JFrame {
                 Song nextAvailable;
                 if (musicPlayer.getRequests().length > 0) {
                     nextAvailable = musicPlayer.playNext();
-                } else if (playlist.getCurrentSong() != null) {
+                } else if (playlist != null && playlist.getCurrentSong() != null) {
                     nextAvailable = playlist.getCurrentSong();
                 } else {
                     nextAvailable = musicPlayer.playNext();
@@ -155,6 +222,21 @@ public class MainFrame extends JFrame {
         JPanel playerPanel = new JPanel(new BorderLayout());
         playerPanel.setBackground(new Color(15, 23, 42));
 
+        JPanel progressPanel = new JPanel(new BorderLayout(10, 0));
+        progressPanel.setBackground(new Color(15, 23, 42));
+     progressPanel.setBorder(BorderFactory.createEmptyBorder(6, 14, 0, 14));
+        progressBar = new JProgressBar(0, 100);
+        progressBar.setForeground(accentColor);
+         progressBar.setBackground(panelDark);
+        progressBar.setBorderPainted(false);
+        progressBar.setPreferredSize(new Dimension(0, 7));
+        timeLabel = new JLabel("0:00 / 0:00");
+        timeLabel.setForeground(new Color(148, 163, 184));
+        timeLabel.setFont(new Font("SansSerif", Font.BOLD, 12));
+        progressPanel.add(progressBar, BorderLayout.CENTER);
+        progressPanel.add(timeLabel, BorderLayout.EAST);
+        playerPanel.add(progressPanel, BorderLayout.NORTH);
+
         nowPlayingLabel = new JLabel("  Şu An Çalan: Henüz Şarkı Seçilmedi");
         nowPlayingLabel.setForeground(accentColor);
         nowPlayingLabel.setFont(new Font("SansSerif", Font.BOLD, 14));
@@ -164,7 +246,7 @@ public class MainFrame extends JFrame {
         controlsPanel.setBackground(new Color(15, 23, 42));
 
         JButton btnPrev = new JButton("<-- Önceki");
-        JButton btnPlay = new JButton("|> Oynat");
+        btnPlay = new JButton("|> Oynat");
         JButton btnNext = new JButton("Sonraki -->");
 
         styleButton(btnPrev, panelDark, textColor);
@@ -176,6 +258,15 @@ public class MainFrame extends JFrame {
         controlsPanel.add(btnNext);
         playerPanel.add(controlsPanel, BorderLayout.CENTER);
 
+        playbackTimer = new Timer(1000, ev -> {
+        if (currentSong == null) { playbackTimer.stop(); return; }
+        elapsedSeconds++;
+        int total = Math.max(1, currentSong.getDurationInSeconds());
+         progressBar.setValue(Math.min(elapsedSeconds, total));
+        timeLabel.setText(formatTime(elapsedSeconds) + " / " + formatTime(total));
+         if (elapsedSeconds >= total) advanceToNextSong(playlistPanel, queuePanel, false);
+        });
+
         // Önceki şarkı (Stack pop)
         btnPrev.addActionListener(new ActionListener() {
             @Override
@@ -183,7 +274,9 @@ public class MainFrame extends JFrame {
                 Song previousSong = songHistoryStack.pop();
                 if (previousSong != null) {
                     currentSong = previousSong;
-                    nowPlayingLabel.setText("  Şu An Çalan: " + currentSong.toString());
+                    musicPlayer.setCurrentSong(currentSong);
+                    startPlaybackForCurrentSong();
+                    queuePanel.refresh();
                     refreshHistoryList();
                 } else {
                     JOptionPane.showMessageDialog(MainFrame.this, "Dinleme geçmişi boş!", "Uyarı", JOptionPane.WARNING_MESSAGE);
@@ -192,54 +285,22 @@ public class MainFrame extends JFrame {
         });
 
          // Oynat / Duraklat butonu (hic sarki calmiyorsa ilk sarkiyi baslatir)
-        btnPlay.addActionListener(e -> {
-            if (currentSong == null) {
-                DoublyLinkedPlaylist secili = playlistPanel.getSelectedPlaylist();
-                if (secili != null) {
-                    playlist = secili;
-                    musicPlayer.setPlaylist(secili);
-                }
-                Song ilkSarki = musicPlayer.playNext();
-                if (ilkSarki != null) {
-                    currentSong = ilkSarki;
-                    nowPlayingLabel.setText("  Şu An Çalan: " + currentSong.toString());
-                    btnPlay.setText("Duraklat");
-                    queuePanel.refresh();
-                } else {
-                    nowPlayingLabel.setText("  Çalma Listesi Boş");
-                    JOptionPane.showMessageDialog(MainFrame.this, "Çalma listesi ve istek kuyruğu boş!", "Uyarı", JOptionPane.INFORMATION_MESSAGE);
-                }
-                return;
-            }
-            if (btnPlay.getText().toLowerCase().contains("oynat")) {
-                btnPlay.setText("Duraklat");
-            } else {
-                btnPlay.setText("|> Oynat");
-            }
+       btnPlay.addActionListener(e -> {
+         if (currentSong == null) {
+        advanceToNextSong(playlistPanel, queuePanel, true);
+        return;
+         }
+         if (playbackTimer.isRunning()) {
+        playbackTimer.stop();
+        btnPlay.setText("|> Oynat");
+        } else {
+        playbackTimer.start();
+        btnPlay.setText("|| Duraklat");
+        }
         });
 
         // Sonraki sarki (once kuyruk, kuyruk bitince secili calma listesi; eski sarki stack'e gider)
-        btnNext.addActionListener(e -> {
-            DoublyLinkedPlaylist secili = playlistPanel.getSelectedPlaylist();
-            if (secili != null) {
-                playlist = secili;
-                musicPlayer.setPlaylist(secili);
-            }
-            if (currentSong != null) {
-                songHistoryStack.push(currentSong);
-            }
-            Song nextSong = musicPlayer.playNext();
-            if (nextSong != null) {
-                currentSong = nextSong;
-                nowPlayingLabel.setText("  Şu An Çalan: " + currentSong.toString());
-            } else {
-                currentSong = null;
-                nowPlayingLabel.setText("  Çalma Listesi Boş");
-                JOptionPane.showMessageDialog(MainFrame.this, "Çalınacak şarkı kalmadı!", "Bilgi", JOptionPane.INFORMATION_MESSAGE);
-            }
-            queuePanel.refresh();
-            refreshHistoryList();
-        });
+        btnNext.addActionListener(e -> advanceToNextSong(playlistPanel, queuePanel, true));
 
         add(playerPanel, BorderLayout.SOUTH);
 
@@ -304,7 +365,7 @@ public class MainFrame extends JFrame {
         JScrollPane scrollPane = new JScrollPane(historyTable);
         scrollPane.setBorder(BorderFactory.createLineBorder(new Color(38, 52, 82)));
         scrollPane.getViewport().setBackground(new Color(15, 23, 42));
-
+     
         panel.add(scrollPane, BorderLayout.CENTER);
         return panel;
     }
@@ -337,8 +398,66 @@ public class MainFrame extends JFrame {
         btn.setForeground(fgColor);
         btn.setFont(new Font("SansSerif", Font.BOLD, 13));
         btn.setFocusPainted(false);
+        btn.setOpaque(true);
+btn.    setBorderPainted(false);
     }
 
+    private void advanceToNextSong(PlaylistPanel playlistPanel, RequestQueuePanel queuePanel, boolean showEmptyDialog) {
+    DoublyLinkedPlaylist secili = playlistPanel.getSelectedPlaylist();
+    if (secili != null) { playlist = secili; musicPlayer.setPlaylist(secili); }
+    if (currentSong != null) songHistoryStack.push(currentSong);
+    Song nextSong = musicPlayer.playNext();
+    if (nextSong != null) {
+        currentSong = nextSong;
+        startPlaybackForCurrentSong();
+    } else {
+        currentSong = null;
+        stopPlaybackAndReset();
+        nowPlayingLabel.setText("  Çalma Listesi Boş");
+        if (showEmptyDialog) JOptionPane.showMessageDialog(MainFrame.this, "Çalınacak şarkı kalmadı!", "Bilgi", JOptionPane.INFORMATION_MESSAGE);
+    }
+    queuePanel.refresh();
+    refreshHistoryList();
+}
+
+private String formatTime(int s) { return String.format("%d:%02d", s / 60, s % 60); }
+
+private void updateNowPlayingLabel() {
+    if (currentSong == null) nowPlayingLabel.setText("  Şu An Çalan: Henüz Şarkı Seçilmedi");
+    else nowPlayingLabel.setText("  ♪ " + currentSong.getTitle() + " - " + currentSong.getArtist()
+            + " (" + formatTime(currentSong.getDurationInSeconds()) + ")");
+}
+
+private void startPlaybackForCurrentSong() {
+    if (currentSong == null) { stopPlaybackAndReset(); return; }
+    elapsedSeconds = 0;
+    int total = Math.max(1, currentSong.getDurationInSeconds());
+    progressBar.setMaximum(total);
+    progressBar.setValue(0);
+    timeLabel.setText("0:00 / " + formatTime(total));
+    updateNowPlayingLabel();
+    btnPlay.setText("|| Duraklat");
+    playbackTimer.restart();
+}
+
+private void stopPlaybackAndReset() {
+    if (playbackTimer != null) playbackTimer.stop();
+    elapsedSeconds = 0;
+    if (progressBar != null) progressBar.setValue(0);
+    if (timeLabel != null) timeLabel.setText("0:00 / 0:00");
+    if (btnPlay != null) btnPlay.setText("|> Oynat");
+}
+
+    private void showPlaylistsContainingSong(Song song) {
+    DoublyLinkedPlaylist[] bulunanlar = playlistManager.findPlaylistsContainingSong(song);
+    if (bulunanlar.length == 0) {
+        JOptionPane.showMessageDialog(this, "\"" + song.getTitle() + "\" henüz hiçbir çalma listesinde yok.");
+        return;
+    }
+    StringBuilder sb = new StringBuilder("\"" + song.getTitle() + "\" şu çalma listelerinde bulunuyor:\n\n");
+    for (DoublyLinkedPlaylist p : bulunanlar) sb.append("• ").append(p.getName()).append("\n");
+    JOptionPane.showMessageDialog(this, sb.toString(), "Çapraz Arama Sonucu", JOptionPane.INFORMATION_MESSAGE);
+}
    
 
     // Çalan şarkı silinirse program çökmeden sıradakine geçen metot
@@ -346,9 +465,10 @@ public class MainFrame extends JFrame {
         if (currentSong != null && deletedSong != null && currentSong.getId() == deletedSong.getId()) {
             if (nextAvailableSong != null) {
                 currentSong = nextAvailableSong;
-                nowPlayingLabel.setText("  Şu An Çalan: " + currentSong.toString());
+                startPlaybackForCurrentSong();
             } else {
                 currentSong = null;
+                stopPlaybackAndReset();
                 nowPlayingLabel.setText("Çalma Listesi boş");
                 JOptionPane.showMessageDialog(this, "Çalma listesi boş", "Hata bilgisi", JOptionPane.INFORMATION_MESSAGE);
             }
@@ -356,6 +476,6 @@ public class MainFrame extends JFrame {
     }
 
     public static void main(String[] args) {
-        new MainFrame();
+       javax.swing.SwingUtilities.invokeLater(MainFrame::new);
     }
 }

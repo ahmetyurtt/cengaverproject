@@ -37,7 +37,7 @@ public class FileManager {
         if (!file.exists()) {
             return;
         }
-
+        //geçmişin doğru sırada olması için tepmstack kullanıldı
        SongHistoryStack tempStack=new SongHistoryStack();
         try (BufferedReader reader = new BufferedReader(new FileReader(file))) {
             String line;
