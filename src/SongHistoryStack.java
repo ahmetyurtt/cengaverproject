@@ -18,7 +18,7 @@ public void push(Song song){
     }
     StackNode newNode=new StackNode(song);
     newNode.next=top;//Mevcut olanın üstüne yenisini koyduk
-    top=newNode;     //yeni tepe bu oldu
+    top=newNode;     //yeni tepe bu oldu 
     size++;
 }
 //Önceki şarkıya dönüldüğünde şarkıyı getirir
@@ -94,6 +94,19 @@ public void printStack(){
             } else {
                 current = current.next;
             }
+        }
+    }
+
+     public void updateSong(Song updated) {
+        if (updated == null) return;
+        StackNode current = top;
+        while (current != null) {
+            if (current.song != null && current.song.getId() == updated.getId()) {
+                current.song.setTitle(updated.getTitle());
+                current.song.setArtist(updated.getArtist());
+                current.song.setDurationInSeconds(updated.getDurationInSeconds());
+            }
+            current = current.next;
         }
     }
 
